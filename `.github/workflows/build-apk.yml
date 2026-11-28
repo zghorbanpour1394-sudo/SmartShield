@@ -1,0 +1,50 @@
+name: Build SmartShield APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK
+        run: sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build APK
+        run: |
+          unzip -q SmartShieldAndroid.zip -d project
+          SETTINGS_FILE=$(find project -name settings.gradle -print -quit)
+          if [ -z "$SETTINGS_FILE" ]; then
+            echo "Project settings.gradle not found"
+            exit 1
+          fi
+          cd "$(dirname "$SETTINGS_FILE")"
+          gradle assembleDebug
+          mkdir -p "$GITHUB_WORKSPACE/output"
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/output/SmartShield.apk"
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: SmartShield-APK
+          path: output/SmartShield.apk
